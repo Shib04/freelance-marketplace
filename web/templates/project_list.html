@@ -1,0 +1,49 @@
+{% extends "app_base.html" %}
+{% block title %}فهرست پروژه‌ها{% endblock %}
+{% block content %}
+<h1>پروژه‌های باز</h1>
+<form method="get" action="{{ url_for('main.project_list') }}" class="filters" role="search"
+      data-live-search data-fragment-url="{{ url_for('main.project_list') }}" data-suggest-url="{{ url_for('main.api_suggest') }}">
+  <div class="field grow">
+    <label for="q">جست‌وجو در عنوان و توضیحات</label>
+    <input id="q" name="q" type="search" value="{{ q }}" maxlength="100" autocomplete="off" list="q-suggestions" placeholder="مثلاً: فروشگاه">
+    <datalist id="q-suggestions"></datalist>
+  </div>
+  <div class="field">
+    <label for="category">دسته‌بندی</label>
+    <select id="category" name="category">
+      <option value="">همهٔ دسته‌بندی‌ها</option>
+      {% for c in categories %}<option value="{{ c.id }}" {% if category_id == c.id %}selected{% endif %}>{{ c.title }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="skill">مهارت</label>
+    <select id="skill" name="skill">
+      <option value="">همهٔ مهارت‌ها</option>
+      {% for s in skills %}<option value="{{ s.id }}" {% if skill_id == s.id %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="pricing">نوع قیمت‌گذاری</label>
+    <select id="pricing" name="pricing">
+      <option value="">همه</option>
+      <option value="fixed" {% if pricing == 'fixed' %}selected{% endif %}>قیمت ثابت</option>
+      <option value="hourly" {% if pricing == 'hourly' %}selected{% endif %}>ساعتی</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="sort">مرتب‌سازی</label>
+    <select id="sort" name="sort">
+      <option value="new" {% if sort == 'new' %}selected{% endif %}>جدیدترین</option>
+      <option value="old" {% if sort == 'old' %}selected{% endif %}>قدیمی‌ترین</option>
+      <option value="budget_desc" {% if sort == 'budget_desc' %}selected{% endif %}>بودجه: زیاد به کم</option>
+      <option value="budget_asc" {% if sort == 'budget_asc' %}selected{% endif %}>بودجه: کم به زیاد</option>
+    </select>
+  </div>
+  <div class="field actions">
+    <button class="btn inline" type="submit">جست‌وجو</button>
+    <a class="btn inline btn-outline" href="{{ url_for('main.project_list') }}">پاک‌کردن فیلتر</a>
+  </div>
+</form>
+<div id="results" aria-live="polite">{% include "_project_results.html" %}</div>
+{% endblock %}
