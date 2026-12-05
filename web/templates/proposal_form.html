@@ -1,0 +1,25 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import field, textarea, price %}
+{% block title %}ارسال پیشنهاد{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ url_for('main.project_detail', project_id=project.id) }}">{{ project.title }}</a> ‹ ارسال پیشنهاد</nav>
+<h1>ارسال پیشنهاد</h1>
+<p class="panel note">پروژه: <strong>{{ project.title }}</strong> — {{ project.pricing_type|pricing_label }} — {{ 'نرخ موردنظر کارفرما' if project.pricing_type == 'hourly' else 'بودجهٔ کارفرما' }}: {{ price(project.budget, project.pricing_type) }}</p>
+<form method="post" class="panel form-wide" data-busy="در حال ارسال پیشنهاد…" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if project.pricing_type == 'fixed' %}
+    {{ field("amount", "مبلغ پیشنهادی برای کل پروژه (تومان)", value=values.amount, error=errors.amount, ltr=True, inputmode="numeric", hint="باید بیشتر از صفر باشد.") }}
+  {% else %}
+    {{ field("amount", "نرخ ساعتی پیشنهادی (تومان در ساعت)", value=values.amount, error=errors.amount, ltr=True, inputmode="numeric", hint="باید بیشتر از صفر باشد.") }}
+  {% endif %}
+  {{ field("estimated_days", "زمان تخمینی انجام پروژه (روز)", value=values.estimated_days, error=errors.estimated_days, ltr=True, inputmode="numeric") }}
+  {% if project.pricing_type == 'hourly' %}
+    {{ field("estimated_hours", "تعداد ساعات تخمینی", value=values.estimated_hours, error=errors.estimated_hours, ltr=True, inputmode="numeric", required=False) }}
+  {% endif %}
+  {{ textarea("cover_letter", "توضیحات پیشنهاد (Cover Letter)", value=values.cover_letter, error=errors.cover_letter, rows=6, hint="چرا شما مناسب این پروژه هستید؟ (حداقل ۱۰ کاراکتر)") }}
+  <div class="btn-row">
+    <button class="btn inline" type="submit">ارسال پیشنهاد</button>
+    <a class="btn inline btn-outline" href="{{ url_for('main.project_detail', project_id=project.id) }}">انصراف</a>
+  </div>
+</form>
+{% endblock %}
