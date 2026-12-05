@@ -1,0 +1,22 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import textarea %}
+{% block title %}ثبت نظر و امتیاز{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ url_for('main.workspace', project_id=ctx.id) }}">{{ ctx.title }}</a> ‹ نظر و امتیاز</nav>
+<h1>نظر و امتیاز برای {{ other_name }}</h1>
+<form method="post" class="panel form-wide" data-busy="در حال ثبت…" data-confirm="نظر و امتیاز بعد از ثبت قابل تغییر نیست. ثبت شود؟" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <fieldset class="field checks {% if errors.rating %}has-error{% endif %}">
+    <legend>امتیاز (۱ تا ۵)</legend>
+    <div class="rating-choices">
+      {% for n in range(1, 6) %}
+      <label class="check"><input type="radio" name="rating" value="{{ n }}" {% if values.rating == n|string %}checked{% endif %} required> <span>{{ n|fa_num }} {{ '★' * n }}</span></label>
+      {% endfor %}
+    </div>
+    {% if errors.rating %}<p class="msg error">{{ errors.rating }}</p>{% endif %}
+  </fieldset>
+  {{ textarea("comment", "نظر شما", value=values.comment, rows=5, required=False, maxlength=1000) }}
+  <div class="btn-row"><button class="btn inline" type="submit">ثبت نظر</button>
+    <a class="btn inline btn-outline" href="{{ url_for('main.workspace', project_id=ctx.id) }}">انصراف</a></div>
+</form>
+{% endblock %}
