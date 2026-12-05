@@ -1,0 +1,15 @@
+{# list of received reviews; expects `reviews` #}
+{% if reviews %}
+<div class="list">
+  {% for r in reviews %}
+  <article class="review">
+    <div class="card-head"><strong>{{ r.reviewer_first }} {{ r.reviewer_last }}</strong>
+      <span class="stars" aria-label="امتیاز {{ r.rating }} از ۵">{{ r.rating|stars }}</span></div>
+    {% if r.comment %}<p class="prewrap">{{ r.comment }}</p>{% else %}<p class="muted">بدون متن نظر</p>{% endif %}
+    <p class="muted small-text">پروژه: <a href="{{ url_for('main.project_detail', project_id=r.project_id) }}">{{ r.project_title }}</a> — {{ r.created_at|fa_date }}</p>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty slim"><p>هنوز نظری دریافت نشده است.</p></div>
+{% endif %}

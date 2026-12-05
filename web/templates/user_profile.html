@@ -1,0 +1,18 @@
+{% extends "app_base.html" %}
+{% block title %}{{ person.first_name }} {{ person.last_name }}{% endblock %}
+{% block content %}
+<div class="panel">
+  <h1>{{ person.first_name }} {{ person.last_name }}</h1>
+  {% if person.headline %}<p class="lead">{{ person.headline }}</p>{% endif %}
+  <p class="rating-line">
+    {% if person.review_count %}<span class="stars big">{{ person.avg_rating|stars }}</span> <strong>{{ person.avg_rating|rating_text }}</strong> از ۵ ({{ person.review_count|fa_num }} نظر)
+    {% else %}<span class="muted">هنوز امتیازی ثبت نشده</span>{% endif %}
+    — <span>{{ person.completed_count|fa_num }} پروژهٔ تکمیل‌شده</span> — <span class="muted">عضو از {{ person.created_at|fa_date }}</span>
+  </p>
+  {% if person.bio %}<h2 class="h3">معرفی</h2><p class="prewrap">{{ person.bio }}</p>{% endif %}
+  <h2 class="h3">مهارت‌ها</h2>
+  <div class="chip-row">{% for s in person.skills %}<span class="chip">{{ s }}</span>{% else %}<span class="muted">ثبت نشده</span>{% endfor %}</div>
+</div>
+<h2>نظرات دریافتی</h2>
+{% include "_reviews_list.html" %}
+{% endblock %}
