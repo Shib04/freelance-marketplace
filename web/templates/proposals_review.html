@@ -1,0 +1,45 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import chips, price %}
+{% block title %}پیشنهادهای دریافتی{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ url_for('main.my_projects') }}">پروژه‌های من</a> ‹ <a href="{{ url_for('main.project_detail', project_id=project.id) }}">{{ project.title }}</a> ‹ پیشنهادها</nav>
+<div class="page-head"><h1>پیشنهادهای دریافتی</h1><span class="badge badge-{{ project.status }}">پروژه: {{ project.status|status_label }}</span></div>
+{% if project.status in ('in_progress','submitted','revision_requested','completed') %}<p><a class="btn inline" href="{{ url_for('main.workspace', project_id=project.id) }}">ورود به فضای کاری پروژه</a></p>{% endif %}
+<p class="muted">{{ project.title }} — {{ price(project.budget, project.pricing_type) }}</p>
+{% if proposals %}
+<div class="list">
+  {% for pr in proposals %}
+  <article class="panel proposal">
+    <div class="card-head">
+      <h2><a href="{{ url_for('main.user_profile', user_id=pr.freelancer_id) }}">{{ pr.first_name }} {{ pr.last_name }}</a>{% if pr.review_count %} <span class="stars small-text">{{ pr.avg_rating|stars }} {{ pr.avg_rating|rating_text }} ({{ pr.review_count|fa_num }})</span>{% endif %}{% if pr.headline %} <span class="muted small-text">— {{ pr.headline }}</span>{% endif %}</h2>
+      <span class="badge badge-p-{{ pr.status }}">{{ pr.status|proposal_label }}</span>
+    </div>
+    {% if pr.bio %}<p class="muted">{{ pr.bio|truncate(240) }}</p>{% endif %}
+    {% if pr.skills %}<div class="chip-row"><span class="chip-label">مهارت‌ها:</span> {{ chips(pr.skills) }}</div>{% endif %}
+    <dl class="info inline-info">
+      <dt>{{ 'نرخ ساعتی پیشنهادی' if project.pricing_type == 'hourly' else 'مبلغ پیشنهادی' }}</dt><dd>{{ price(pr.amount, project.pricing_type) }}</dd>
+      <dt>زمان تخمینی</dt><dd>{{ pr.estimated_days|fa_num if pr.estimated_days else '—' }} روز{% if pr.estimated_hours %} / {{ pr.estimated_hours|fa_num }} ساعت{% endif %}</dd>
+      <dt>تاریخ ثبت</dt><dd>{{ pr.created_at|fa_date }}</dd>
+    </dl>
+    <p class="prewrap cover">{{ pr.cover_letter }}</p>
+    {% if pr.status == 'pending' and project.status == 'open' %}
+    <div class="btn-row">
+      <form method="post" action="{{ url_for('main.proposal_accept', proposal_id=pr.id) }}" class="inline-form" data-confirm="این پیشنهاد پذیرفته شود؟ پروژه «در حال انجام» می‌شود و پیشنهادهای دیگر رد می‌شوند." data-busy="در حال پذیرش…">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="back" value="{{ request.path }}">
+        <button class="btn inline" type="submit">پذیرش پیشنهاد</button>
+      </form>
+      <form method="post" action="{{ url_for('main.proposal_reject', proposal_id=pr.id) }}" class="inline-form" data-confirm="این پیشنهاد رد شود؟" data-busy="…">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn inline btn-danger" type="submit">رد کردن</button>
+      </form>
+    </div>
+    {% endif %}
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty"><p class="empty-title">هنوز پیشنهادی دریافت نشده</p>
+  <p>{{ 'پروژه هنوز پیش‌نویس است؛ آن را منتشر کنید تا فریلنسرها پیشنهاد بدهند.' if project.status == 'draft' else 'وقتی فریلنسرها پیشنهاد بدهند، اینجا نمایش داده می‌شود.' }}</p></div>
+{% endif %}
+{% endblock %}

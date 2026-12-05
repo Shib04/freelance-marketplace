@@ -1,0 +1,37 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import price %}
+{% block title %}پیشنهادهای من{% endblock %}
+{% block content %}
+<h1>پیشنهادهای من</h1>
+{% if proposals %}
+<div class="list">
+  {% for pr in proposals %}
+  <article class="row-card">
+    <div class="row-main">
+      <h2><a href="{{ url_for('main.project_detail', project_id=pr.project_id) }}">{{ pr.project_title }}</a></h2>
+      <div class="meta">
+        <span class="badge badge-p-{{ pr.status }}">{{ pr.status|proposal_label }}</span>
+        <span>{{ price(pr.amount, pr.pricing_type) }}</span>
+        {% if pr.estimated_days %}<span class="muted">{{ pr.estimated_days|fa_num }} روز</span>{% endif %}
+        {% if pr.estimated_hours %}<span class="muted">{{ pr.estimated_hours|fa_num }} ساعت</span>{% endif %}
+        <span class="muted">ارسال: {{ pr.created_at|fa_date }}</span>
+      </div>
+    </div>
+    <div class="btn-row">
+      <a class="btn inline small btn-outline" href="{{ url_for('main.project_detail', project_id=pr.project_id) }}">مشاهدهٔ پروژه</a>
+      {% if pr.status == 'accepted' and pr.project_status in ('in_progress','submitted','revision_requested','completed') %}<a class="btn inline small" href="{{ url_for('main.workspace', project_id=pr.project_id) }}">فضای کاری</a>{% endif %}
+      {% if pr.status == 'pending' %}
+      <form method="post" action="{{ url_for('main.proposal_withdraw', proposal_id=pr.id) }}" class="inline-form" data-confirm="پیشنهاد پس گرفته شود؟ بعد از آن نمی‌توانید دوباره برای این پروژه پیشنهاد بدهید." data-busy="…">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn inline small btn-danger" type="submit">پس‌گرفتن</button>
+      </form>
+      {% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty"><p class="empty-title">هنوز پیشنهادی ارسال نکرده‌اید</p><p>پروژه‌های باز را ببینید و برای مناسب‌ترین‌ها پیشنهاد بدهید.</p>
+  <a class="btn inline" href="{{ url_for('main.project_list') }}">مشاهدهٔ پروژه‌ها</a></div>
+{% endif %}
+{% endblock %}

@@ -7,7 +7,6 @@ from functools import wraps
 from flask import abort, flash, g, redirect, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
-import db
 
 # --------------------------------------------------------------------------
 # Password hashing: PBKDF2-HMAC-SHA256 with a random salt and 600 000 rounds
@@ -87,19 +86,30 @@ def verify_csrf():
 
 
 # ------------------------------------------------------------------ login guard
+def is_safe_next(url):
+    """Only allow redirects to a path on THIS site (blocks open-redirect tricks)."""
+    return bool(url) and url.startswith("/") and not url.startswith("//") and "\\" not in url
+
+
 def login_required(view):
+    """g.user is filled by app.py for every request (None = not logged in)."""
     @wraps(view)
     def wrapper(*args, **kwargs):
-        user_id = session.get("user_id")
-        if not user_id:
+        if g.get("user") is None:
             flash("برای دیدن این صفحه باید وارد شوید.", "error")
-            return redirect(url_for("auth.login"))
-        user = db.get_user_by_id(user_id)
-        if user is None or user["status"] != "active":
-            session.clear()
-            flash("حساب شما در دسترس نیست. دوباره وارد شوید.", "error")
-            return redirect(url_for("auth.login"))
-        g.user = user
+            return redirect(url_for("auth.login", next=request.full_path.rstrip("?")))
+        return view(*args, **kwargs)
+
+    return wrapper
+
+
+def regular_user_required(view):
+    """Login + NOT an admin (admins may not create projects or send proposals)."""
+    @wraps(view)
+    @login_required
+    def wrapper(*args, **kwargs):
+        if g.user["is_admin"]:
+            abort(403)
         return view(*args, **kwargs)
 
     return wrapper

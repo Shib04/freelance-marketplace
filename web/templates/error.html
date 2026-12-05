@@ -1,0 +1,6 @@
+{% extends "app_base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="empty"><h1>{{ title }}</h1><p>{{ message }}</p>
+<a class="btn inline" href="{{ url_for('main.project_list') }}">بازگشت به فهرست پروژه‌ها</a></div>
+{% endblock %}

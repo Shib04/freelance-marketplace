@@ -3,7 +3,7 @@
 {% block title %}ثبت‌نام{% endblock %}
 {% block content %}
 <h1>ایجاد حساب جدید</h1>
-<form method="post" action="{{ url_for('auth.signup') }}" novalidate>
+<form method="post" data-busy="در حال ثبت‌نام…" action="{{ url_for('auth.signup') }}" novalidate>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   {{ field("first_name", "نام", value=values.first_name, error=errors.first_name, autocomplete="given-name") }}
   {{ field("last_name", "نام خانوادگی", value=values.last_name, error=errors.last_name, autocomplete="family-name") }}

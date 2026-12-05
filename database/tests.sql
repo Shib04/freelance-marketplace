@@ -226,6 +226,75 @@ $q$ DO $b$ BEGIN
       END IF;
     END $b$ $q$, '00000');
 
+
+-- ---------------------------------------------------------------------
+-- D. Assignment 5: messages, submissions, lifecycle, reviews
+-- ---------------------------------------------------------------------
+PERFORM pg_temp.run_test(37, 'Message from a user outside the project',
+$q$ INSERT INTO messages (project_id, sender_id, body)
+    VALUES (pg_temp.pjid('%داشبورد%'), pg_temp.uid('ali.ahmadi@example.com'), 'hi') $q$, '23514');
+
+PERFORM pg_temp.run_test(38, 'Message on a project that has no accepted proposal',
+$q$ INSERT INTO messages (project_id, sender_id, body)
+    VALUES (pg_temp.pjid('%فروشگاه%'), pg_temp.uid('sara.karimi@example.com'), 'hi') $q$, '23514');
+
+PERFORM pg_temp.run_test(39, 'Valid message from the selected freelancer',
+$q$ INSERT INTO messages (project_id, sender_id, body)
+    VALUES (pg_temp.pjid('%داشبورد%'), pg_temp.uid('reza.mohammadi@example.com'), 'سلام') $q$, '00000');
+
+PERFORM pg_temp.run_test(40, 'Submission by a freelancer who was not selected',
+$q$ INSERT INTO submissions (project_id, freelancer_id, version, description, result_url)
+    VALUES (pg_temp.pjid('%داشبورد%'), pg_temp.uid('ali.ahmadi@example.com'), 1, 'x', 'https://example.com/a') $q$, '23514');
+
+PERFORM pg_temp.run_test(41, 'Submission with an invalid link',
+$q$ INSERT INTO submissions (project_id, freelancer_id, version, description, result_url)
+    VALUES (pg_temp.pjid('%داشبورد%'), pg_temp.uid('reza.mohammadi@example.com'), 1, 'x', 'not-a-link') $q$, '23514');
+
+PERFORM pg_temp.run_test(42, 'Valid submission by the selected freelancer',
+$q$ INSERT INTO submissions (project_id, freelancer_id, version, description, result_url)
+    VALUES (pg_temp.pjid('%داشبورد%'), pg_temp.uid('reza.mohammadi@example.com'), 1, 'نسخه اول', 'https://example.com/v1') $q$, '00000');
+
+PERFORM pg_temp.run_test(43, 'Review before the project is completed',
+$q$ INSERT INTO reviews (project_id, reviewer_id, reviewee_id, rating)
+    VALUES (pg_temp.pjid('%داشبورد%'), pg_temp.uid('sara.karimi@example.com'), pg_temp.uid('reza.mohammadi@example.com'), 5) $q$, '23514');
+
+PERFORM pg_temp.run_test(44, 'Illegal lifecycle jump in_progress -> completed',
+$q$ UPDATE projects SET status = 'completed' WHERE id = pg_temp.pjid('%داشبورد%') $q$, '23514');
+
+PERFORM pg_temp.run_test(45, 'Full lifecycle: submitted -> revision_requested -> submitted -> completed',
+$q$ DO $b$ BEGIN
+      UPDATE projects SET status = 'submitted'          WHERE id = pg_temp.pjid('%داشبورد%');
+      UPDATE projects SET status = 'revision_requested' WHERE id = pg_temp.pjid('%داشبورد%');
+      UPDATE projects SET status = 'submitted'          WHERE id = pg_temp.pjid('%داشبورد%');
+      UPDATE projects SET status = 'completed'          WHERE id = pg_temp.pjid('%داشبورد%');
+    END $b$ $q$, '00000');
+
+PERFORM pg_temp.run_test(46, 'Duplicate review by the same party (one review per reviewer)',
+$q$ DO $b$ BEGIN
+      UPDATE projects SET status = 'submitted' WHERE id = pg_temp.pjid('%داشبورد%');
+      UPDATE projects SET status = 'completed' WHERE id = pg_temp.pjid('%داشبورد%');
+      INSERT INTO reviews (project_id, reviewer_id, reviewee_id, rating)
+        VALUES (pg_temp.pjid('%داشبورد%'), pg_temp.uid('sara.karimi@example.com'), pg_temp.uid('reza.mohammadi@example.com'), 5);
+      INSERT INTO reviews (project_id, reviewer_id, reviewee_id, rating)
+        VALUES (pg_temp.pjid('%داشبورد%'), pg_temp.uid('sara.karimi@example.com'), pg_temp.uid('reza.mohammadi@example.com'), 4);
+    END $b$ $q$, '23505');
+
+PERFORM pg_temp.run_test(47, 'Rating outside 1..5 after completion',
+$q$ DO $b$ BEGIN
+      UPDATE projects SET status = 'submitted' WHERE id = pg_temp.pjid('%داشبورد%');
+      UPDATE projects SET status = 'completed' WHERE id = pg_temp.pjid('%داشبورد%');
+      INSERT INTO reviews (project_id, reviewer_id, reviewee_id, rating)
+        VALUES (pg_temp.pjid('%داشبورد%'), pg_temp.uid('sara.karimi@example.com'), pg_temp.uid('reza.mohammadi@example.com'), 6);
+    END $b$ $q$, '23514');
+
+PERFORM pg_temp.run_test(48, 'Review by a user who is not a party of the project',
+$q$ DO $b$ BEGIN
+      UPDATE projects SET status = 'submitted' WHERE id = pg_temp.pjid('%داشبورد%');
+      UPDATE projects SET status = 'completed' WHERE id = pg_temp.pjid('%داشبورد%');
+      INSERT INTO reviews (project_id, reviewer_id, reviewee_id, rating)
+        VALUES (pg_temp.pjid('%داشبورد%'), pg_temp.uid('ali.ahmadi@example.com'), pg_temp.uid('sara.karimi@example.com'), 5);
+    END $b$ $q$, '23514');
+
 END $do$;
 
 -- ---------------------------------------------------------------------

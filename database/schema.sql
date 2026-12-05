@@ -13,6 +13,11 @@ BEGIN;
 -- ---------------------------------------------------------------------
 -- 0. Reset (development only)
 -- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS reviews            CASCADE;
+DROP TABLE IF EXISTS submissions        CASCADE;
+DROP TABLE IF EXISTS messages           CASCADE;
+DROP TABLE IF EXISTS rate_limit_events CASCADE;
+DROP TABLE IF EXISTS login_throttle CASCADE;
 DROP TABLE IF EXISTS password_reset_tokens CASCADE;
 DROP TABLE IF EXISTS proposals          CASCADE;
 DROP TABLE IF EXISTS project_skills     CASCADE;
@@ -107,6 +112,33 @@ CREATE TABLE password_reset_tokens (
     CONSTRAINT password_reset_tokens_expiry_chk CHECK (expires_at > created_at)
 );
 CREATE INDEX password_reset_tokens_user_idx ON password_reset_tokens (user_id);
+
+-- ---------------------------------------------------------------------
+-- 3c. login_throttle (phase 3: block login after too many wrong passwords)
+--     Keyed by the e-mail TEXT that was typed, with NO foreign key to users on purpose:
+--     an unknown e-mail is throttled exactly like a known one, so the lock cannot be used
+--     to discover which e-mails are registered.
+-- ---------------------------------------------------------------------
+CREATE TABLE login_throttle (
+    email          VARCHAR(254) PRIMARY KEY,           -- lower-cased e-mail as typed
+    failed_count   INTEGER NOT NULL DEFAULT 0,
+    last_failed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    locked_until   TIMESTAMPTZ,                        -- NULL = not locked
+    CONSTRAINT login_throttle_count_chk CHECK (failed_count >= 0)
+);
+
+-- ---------------------------------------------------------------------
+-- 3d. rate_limit_events (MVP: generic "N requests per time window" limiter, HTTP 429)
+--     One row per counted request. bucket = which limiter ('forgot_email', 'forgot_ip',
+--     'login_ip'), subject = what is limited (an e-mail or an IP address).
+-- ---------------------------------------------------------------------
+CREATE TABLE rate_limit_events (
+    id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    bucket     VARCHAR(30)  NOT NULL,
+    subject    VARCHAR(254) NOT NULL,
+    created_at TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+CREATE INDEX rate_limit_events_lookup_idx ON rate_limit_events (bucket, subject, created_at);
 
 -- ---------------------------------------------------------------------
 -- 4. profiles_user  (at most one profile per regular user)
@@ -209,7 +241,7 @@ CREATE TABLE projects (
     CONSTRAINT projects_pricing_type_chk CHECK (pricing_type IN ('fixed', 'hourly')),
     CONSTRAINT projects_budget_positive_chk CHECK (budget > 0),
     CONSTRAINT projects_status_chk
-        CHECK (status IN ('draft', 'open', 'in_progress', 'completed', 'cancelled')),
+        CHECK (status IN ('draft', 'open', 'in_progress', 'submitted', 'revision_requested', 'completed', 'cancelled')),
     CONSTRAINT projects_deadline_chk CHECK (deadline IS NULL OR deadline > created_at)
 );
 CREATE INDEX projects_employer_idx ON projects (employer_id);
@@ -340,7 +372,9 @@ CREATE TRIGGER trg_projects_before_insert BEFORE INSERT ON projects
 -- 9.4 projects: UPDATE rules (immutable owner, allowed status transitions)
 --     draft -> open | cancelled
 --     open  -> in_progress (only via an accepted proposal) | cancelled
---     in_progress -> completed | cancelled
+--     in_progress -> submitted | cancelled
+--     submitted -> completed | revision_requested | cancelled
+--     revision_requested -> submitted | cancelled
 --     completed / cancelled are final
 CREATE OR REPLACE FUNCTION fn_projects_before_update() RETURNS trigger
 LANGUAGE plpgsql AS $$
@@ -357,9 +391,11 @@ BEGIN
     END IF;
 
     IF NEW.status IS DISTINCT FROM OLD.status THEN
-        IF NOT (   (OLD.status = 'draft'       AND NEW.status IN ('open', 'cancelled'))
-                OR (OLD.status = 'open'        AND NEW.status IN ('in_progress', 'cancelled'))
-                OR (OLD.status = 'in_progress' AND NEW.status IN ('completed', 'cancelled')) ) THEN
+        IF NOT (   (OLD.status = 'draft'              AND NEW.status IN ('open', 'cancelled'))
+                OR (OLD.status = 'open'               AND NEW.status IN ('in_progress', 'cancelled'))
+                OR (OLD.status = 'in_progress'        AND NEW.status IN ('submitted', 'cancelled'))
+                OR (OLD.status = 'submitted'          AND NEW.status IN ('completed', 'revision_requested', 'cancelled'))
+                OR (OLD.status = 'revision_requested' AND NEW.status IN ('submitted', 'cancelled')) ) THEN
             RAISE EXCEPTION 'Invalid project status transition: % -> %', OLD.status, NEW.status
                 USING ERRCODE = 'check_violation';
         END IF;
@@ -495,5 +531,153 @@ CREATE TRIGGER trg_proposals_after_accept AFTER UPDATE OF status ON proposals
     FOR EACH ROW
     WHEN (OLD.status IS DISTINCT FROM 'accepted' AND NEW.status = 'accepted')
     EXECUTE FUNCTION fn_proposals_after_accept();
+
+-- ---------------------------------------------------------------------
+-- 9b. Workspace / lifecycle (assignment 5): messages, submissions, reviews
+-- ---------------------------------------------------------------------
+-- Messages between the project owner and the SELECTED freelancer (one conversation per project).
+-- read_at = when the OTHER party opened it (NULL = unread).
+CREATE TABLE IF NOT EXISTS messages (
+    id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    project_id BIGINT NOT NULL REFERENCES projects (id) ON DELETE RESTRICT,
+    sender_id  BIGINT NOT NULL REFERENCES users (id)    ON DELETE RESTRICT,
+    body       TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    read_at    TIMESTAMPTZ,
+    CONSTRAINT messages_body_chk CHECK (btrim(body) <> '' AND char_length(body) <= 2000)
+);
+CREATE INDEX IF NOT EXISTS messages_project_idx ON messages (project_id, id);
+CREATE INDEX IF NOT EXISTS messages_unread_idx ON messages (project_id, sender_id) WHERE read_at IS NULL;
+
+-- Every delivery (version 1, 2, ...) is kept forever; the employer's answer is stored in the same row.
+CREATE TABLE IF NOT EXISTS submissions (
+    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    project_id    BIGINT NOT NULL REFERENCES projects (id) ON DELETE RESTRICT,
+    freelancer_id BIGINT NOT NULL REFERENCES users (id)    ON DELETE RESTRICT,
+    version       INTEGER NOT NULL,
+    description   TEXT NOT NULL,
+    result_url    VARCHAR(500) NOT NULL,
+    status        VARCHAR(20) NOT NULL DEFAULT 'submitted',
+    submitted_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    reviewed_at   TIMESTAMPTZ,
+    revision_note TEXT,
+    CONSTRAINT submissions_version_chk CHECK (version >= 1),
+    CONSTRAINT submissions_description_chk CHECK (btrim(description) <> ''),
+    CONSTRAINT submissions_url_chk CHECK (result_url ~* '^https?://'),
+    CONSTRAINT submissions_status_chk CHECK (status IN ('submitted', 'approved', 'revision_requested')),
+    CONSTRAINT submissions_revision_note_chk
+        CHECK ((status = 'revision_requested') = (revision_note IS NOT NULL AND btrim(revision_note) <> '')),
+    CONSTRAINT submissions_version_uq UNIQUE (project_id, version)
+);
+CREATE INDEX IF NOT EXISTS submissions_project_idx ON submissions (project_id, version DESC);
+
+-- After completion each party rates the other (1..5), at most ONE review per reviewer per project.
+CREATE TABLE IF NOT EXISTS reviews (
+    id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    project_id  BIGINT NOT NULL REFERENCES projects (id) ON DELETE RESTRICT,
+    reviewer_id BIGINT NOT NULL REFERENCES users (id)    ON DELETE RESTRICT,
+    reviewee_id BIGINT NOT NULL REFERENCES users (id)    ON DELETE RESTRICT,
+    rating      SMALLINT NOT NULL,
+    comment     TEXT,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT reviews_rating_chk CHECK (rating BETWEEN 1 AND 5),
+    CONSTRAINT reviews_not_self_chk CHECK (reviewer_id <> reviewee_id),
+    CONSTRAINT reviews_comment_chk CHECK (comment IS NULL OR char_length(comment) <= 1000),
+    CONSTRAINT reviews_one_per_reviewer_uq UNIQUE (project_id, reviewer_id)
+);
+CREATE INDEX IF NOT EXISTS reviews_reviewee_idx ON reviews (reviewee_id);
+
+-- Rules that need data from other tables (all raise SQLSTATE 23514):
+CREATE OR REPLACE FUNCTION fn_messages_before_insert() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+    v_employer BIGINT; v_status TEXT; v_freelancer BIGINT;
+BEGIN
+    SELECT p.employer_id, p.status INTO v_employer, v_status FROM projects p WHERE p.id = NEW.project_id;
+    IF NOT FOUND THEN RETURN NEW; END IF;      -- the foreign key reports the error
+    SELECT pr.freelancer_id INTO v_freelancer FROM proposals pr
+     WHERE pr.project_id = NEW.project_id AND pr.status = 'accepted';
+    IF v_freelancer IS NULL THEN
+        RAISE EXCEPTION 'A conversation exists only after a proposal was accepted' USING ERRCODE = 'check_violation';
+    END IF;
+    IF NEW.sender_id NOT IN (v_employer, v_freelancer) THEN
+        RAISE EXCEPTION 'Only the project owner and the selected freelancer can write messages' USING ERRCODE = 'check_violation';
+    END IF;
+    IF v_status NOT IN ('in_progress', 'submitted', 'revision_requested', 'completed') THEN
+        RAISE EXCEPTION 'Messages are closed for project status %', v_status USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+DROP TRIGGER IF EXISTS trg_messages_before_insert ON messages;
+CREATE TRIGGER trg_messages_before_insert BEFORE INSERT ON messages
+    FOR EACH ROW EXECUTE FUNCTION fn_messages_before_insert();
+
+CREATE OR REPLACE FUNCTION fn_submissions_before_insert() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+    v_status TEXT; v_freelancer BIGINT;
+BEGIN
+    SELECT p.status INTO v_status FROM projects p WHERE p.id = NEW.project_id;
+    IF NOT FOUND THEN RETURN NEW; END IF;
+    SELECT pr.freelancer_id INTO v_freelancer FROM proposals pr
+     WHERE pr.project_id = NEW.project_id AND pr.status = 'accepted';
+    IF v_freelancer IS NULL OR NEW.freelancer_id <> v_freelancer THEN
+        RAISE EXCEPTION 'Only the selected freelancer can submit work' USING ERRCODE = 'check_violation';
+    END IF;
+    IF v_status NOT IN ('in_progress', 'revision_requested') THEN
+        RAISE EXCEPTION 'Work can be submitted only while the project is in_progress or revision_requested (now: %)', v_status
+            USING ERRCODE = 'check_violation';
+    END IF;
+    IF NEW.status <> 'submitted' THEN
+        RAISE EXCEPTION 'A new submission must start as submitted' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+DROP TRIGGER IF EXISTS trg_submissions_before_insert ON submissions;
+CREATE TRIGGER trg_submissions_before_insert BEFORE INSERT ON submissions
+    FOR EACH ROW EXECUTE FUNCTION fn_submissions_before_insert();
+
+CREATE OR REPLACE FUNCTION fn_submissions_before_update() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    IF NEW.project_id <> OLD.project_id OR NEW.freelancer_id <> OLD.freelancer_id
+       OR NEW.version <> OLD.version OR NEW.description <> OLD.description
+       OR NEW.result_url <> OLD.result_url OR NEW.submitted_at <> OLD.submitted_at THEN
+        RAISE EXCEPTION 'The content of a submission cannot be changed (history is kept)' USING ERRCODE = 'check_violation';
+    END IF;
+    IF OLD.status <> 'submitted' AND NEW.status IS DISTINCT FROM OLD.status THEN
+        RAISE EXCEPTION 'Submission status "%" is final', OLD.status USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+DROP TRIGGER IF EXISTS trg_submissions_before_update ON submissions;
+CREATE TRIGGER trg_submissions_before_update BEFORE UPDATE ON submissions
+    FOR EACH ROW EXECUTE FUNCTION fn_submissions_before_update();
+
+CREATE OR REPLACE FUNCTION fn_reviews_before_insert() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+    v_employer BIGINT; v_status TEXT; v_freelancer BIGINT;
+BEGIN
+    SELECT p.employer_id, p.status INTO v_employer, v_status FROM projects p WHERE p.id = NEW.project_id;
+    IF NOT FOUND THEN RETURN NEW; END IF;
+    IF v_status <> 'completed' THEN
+        RAISE EXCEPTION 'Reviews are possible only after the project is completed (now: %)', v_status USING ERRCODE = 'check_violation';
+    END IF;
+    SELECT pr.freelancer_id INTO v_freelancer FROM proposals pr
+     WHERE pr.project_id = NEW.project_id AND pr.status = 'accepted';
+    IF NOT (   (NEW.reviewer_id = v_employer   AND NEW.reviewee_id = v_freelancer)
+            OR (NEW.reviewer_id = v_freelancer AND NEW.reviewee_id = v_employer)) THEN
+        RAISE EXCEPTION 'Only the two parties of the project can review each other' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+DROP TRIGGER IF EXISTS trg_reviews_before_insert ON reviews;
+CREATE TRIGGER trg_reviews_before_insert BEFORE INSERT ON reviews
+    FOR EACH ROW EXECUTE FUNCTION fn_reviews_before_insert();
 
 COMMIT;

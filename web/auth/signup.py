@@ -1,5 +1,5 @@
 """Sign-up page."""
-from flask import flash, redirect, render_template, request, session, url_for
+from flask import flash, g, redirect, render_template, request, url_for
 
 import db
 from security import (hash_password, validate_email, validate_name, validate_password)
@@ -9,8 +9,8 @@ from . import bp
 
 @bp.route("/signup", methods=["GET", "POST"])
 def signup():
-    if session.get("user_id"):
-        return redirect(url_for("auth.welcome"))
+    if g.user:
+        return redirect(url_for("main.project_list"))
 
     values = {"first_name": "", "last_name": "", "email": ""}
     errors = {}

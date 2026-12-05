@@ -2,7 +2,7 @@
 import os
 import secrets
 
-from flask import abort, flash, redirect, render_template, request, session, url_for
+from flask import abort, flash, make_response, redirect, render_template, request, session, url_for
 
 import db
 import mailer
@@ -12,6 +12,23 @@ from . import bp
 
 # Same answer whether the e-mail exists or not -> nobody can probe for accounts.
 FORGOT_NEUTRAL_MESSAGE = ("اگر این ایمیل در سامانه ثبت شده باشد، لینک بازیابی رمز عبور برای آن ارسال می‌شود.")
+
+
+def _int_env(name, default):
+    try:
+        return max(1, int(os.getenv(name, str(default))))
+    except ValueError:
+        return default
+
+
+def _too_many(email, seconds):
+    """HTTP 429 (Too Many Requests) + Retry-After."""
+    import math
+    minutes = max(1, math.ceil(seconds / 60))
+    msg = f"تعداد درخواست‌های بازیابی رمز بیش از حد مجاز است. {minutes} دقیقهٔ دیگر دوباره تلاش کنید."
+    resp = make_response(render_template("forgot.html", email=email, error=msg), 429)
+    resp.headers["Retry-After"] = str(seconds)
+    return resp
 
 
 def _minutes():
@@ -28,6 +45,16 @@ def forgot():
         error = validate_email(email)
         if error:
             return render_template("forgot.html", email=email, error=error), 400
+
+        # Rate limiting: per IP and per e-mail (counted even for unknown e-mails, so the
+        # answer never reveals whether an account exists).
+        window = _int_env("FORGOT_WINDOW_MINUTES", 10)
+        wait = db.rate_limit_hit("forgot_ip", request.remote_addr or "unknown",
+                                 _int_env("FORGOT_LIMIT_PER_IP", 10), window)
+        if wait == 0:
+            wait = db.rate_limit_hit("forgot_email", email, _int_env("FORGOT_LIMIT_PER_EMAIL", 3), window)
+        if wait > 0:
+            return _too_many(email, wait)
 
         user = db.find_user_by_email(email)
         if user is not None and user["status"] == "active":

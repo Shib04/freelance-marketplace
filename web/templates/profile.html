@@ -1,0 +1,26 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import field, textarea, checks %}
+{% block title %}پروفایل
+<section class="panel form-wide">
+  <h2>امتیاز و نظرات دریافتی</h2>
+  {% if summary and summary.review_count %}
+    <p class="rating-line"><span class="stars big">{{ summary.avg_rating|stars }}</span> <strong>{{ summary.avg_rating|rating_text }}</strong> از ۵ — {{ summary.review_count|fa_num }} نظر — {{ summary.completed_count|fa_num }} پروژهٔ تکمیل‌شده</p>
+  {% else %}
+    <p class="muted">هنوز امتیازی دریافت نکرده‌اید. {{ summary.completed_count|fa_num if summary else '۰' }} پروژهٔ تکمیل‌شده.</p>
+  {% endif %}
+  {% include "_reviews_list.html" %}
+</section>
+{% endblock %}
+{% block content %}
+<h1>پروفایل من</h1>
+<form method="post" class="panel form-wide" data-busy="در حال ذخیره…" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {{ field("first_name", "نام", value=values.first_name, error=errors.first_name, autocomplete="given-name", maxlength=100) }}
+  {{ field("last_name", "نام خانوادگی", value=values.last_name, error=errors.last_name, autocomplete="family-name", maxlength=100) }}
+  <div class="field"><label for="email">ایمیل</label><input id="email" type="email" value="{{ email }}" dir="ltr" readonly aria-readonly="true"><p class="msg hint">ایمیل در این نسخه قابل تغییر نیست.</p></div>
+  {{ field("headline", "عنوان حرفه‌ای", value=values.headline, required=False, maxlength=150) }}
+  {{ textarea("bio", "معرفی کوتاه (Bio)", value=values.bio, rows=5, required=False, maxlength=2000) }}
+  {{ checks("skills", "مهارت‌های من", skills, values.skill_ids, None, "name") }}
+  <div class="btn-row"><button class="btn inline" type="submit">ذخیرهٔ پروفایل</button></div>
+</form>
+{% endblock %}

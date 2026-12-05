@@ -1,99 +1,105 @@
-# Freelance Marketplace – Requirements Specification
+# تحلیل نیازمندی‌ها — Marketplace Freelance
 
-## 1. Introduction
+> این سند خروجی تمرین ۱ (Kickoff & Requirements Analysis) است.
+> ⚠️ بخش «بررسی پلتفرم‌های مشابه» را قبل از تحویل خودتان با گشتن در سایت‌ها (ثبت‌نام آزمایشی، مشاهده صفحهٔ ثبت پروژه و ...) تطبیق دهید و هر جا چیز دیگری دیدید اصلاح کنید؛ استاد دقیقاً همین را می‌خواهد.
 
-The purpose of this project is to design and develop a web-based freelancing marketplace that connects clients and freelancers.
+---
 
-Clients can publish projects, freelancers can find suitable projects and submit proposals, and clients can review proposals and select freelancers.
+## ۱. بررسی پلتفرم‌های مشابه
 
-## 2. System Actors
+پلتفرم‌های بررسی‌شده: **پونیشا** و **کارلنسر** (ایرانی)، **Upwork** و **Freelancer.com** (خارجی).
 
-- **Client:** A user who publishes projects and selects freelancers.
-- **Freelancer:** A user who creates a professional profile and submits proposals for projects.
-- **Administrator:** A user responsible for managing and monitoring the platform.
+### ۱.۱ نقش‌ها (Actors)
 
-## 3. Functional Requirements
+| نقش | توضیح |
+|---|---|
+| مهمان (Guest) | بازدیدکنندهٔ ثبت‌نام‌نکرده؛ لیست پروژه‌ها / فریلنسرها را می‌بیند. |
+| کارفرما (Client / Employer) | پروژه ثبت می‌کند، پیشنهادها را بررسی می‌کند، فریلنسر را انتخاب می‌کند. |
+| فریلنسر (Freelancer) | پروفایل می‌سازد، پروژه‌ها را جست‌وجو می‌کند، پیشنهاد می‌دهد. |
+| مدیر (Admin) | کاربران، دسته‌بندی‌ها، مهارت‌ها و محتوای نامناسب را مدیریت می‌کند. |
 
-### 3.1 User Account and Profile Management
+در پلتفرم ما (طبق صورت مسئلهٔ تمرین ۲) **هر کاربر عادی هم می‌تواند کارفرما باشد و هم فریلنسر**؛ پس «کارفرما/فریلنسر» دو *نقش رفتاری* هستند نه دو نوع حساب. مدیر یک حساب جداست.
 
-- **FR-01:** The system shall allow users to register using their name, email address, and password.
-- **FR-02:** The system shall allow registered users to log in and log out.
-- **FR-03:** The system shall allow users to select their role as a client or freelancer.
-- **FR-04:** The system shall allow users to view and edit their profile information, including their name, profile picture, and personal description.
-- **FR-05:** The system shall allow freelancers to add and edit their professional information, including skills, work experience, and education.
-- **FR-06:** The system shall allow freelancers to add, edit, and delete portfolio items containing a title, description, and related file or link.
+### ۱.۲ پاسخ به پرسش‌های تحلیلی
 
-### 3.2 Project Management
+| پرسش | جمع‌بندی (مشترک بین پلتفرم‌ها) |
+|---|---|
+| هر نقش چه کارهایی می‌کند؟ | کارفرما: ثبت/ویرایش/لغو پروژه، مشاهدهٔ پیشنهادها، پذیرش/رد، پیگیری وضعیت. فریلنسر: جست‌وجو، ارسال/پس‌گرفتن پیشنهاد، مدیریت پروفایل و نمونه‌کار. مدیر: مدیریت کاربران و دسته‌ها. |
+| کارفرما چطور پروژه ثبت می‌کند؟ | فرم چندمرحله‌ای: عنوان، توضیحات، دسته‌بندی، مهارت‌های لازم، نوع قیمت‌گذاری (ثابت / ساعتی)، بودجه یا بازهٔ بودجه، مهلت تحویل، گاهی پیوست فایل. پروژه معمولاً بعد از تأیید (یا بلافاصله) «باز» می‌شود. |
+| فریلنسر چطور پروژهٔ مناسب پیدا می‌کند؟ | فهرست پروژه‌ها با فیلتر دسته‌بندی، مهارت، بودجه، مرتب‌سازی بر اساس جدیدترین، جست‌وجوی متنی؛ بعضی سایت‌ها پروژهٔ پیشنهادی بر اساس مهارت‌های پروفایل نشان می‌دهند. |
+| فرایند Proposal | فریلنسر مبلغ (یا نرخ ساعتی)، زمان تخمینی و متن معرفی می‌نویسد. کارفرما لیست پیشنهادها را با پروفایل/امتیاز فریلنسر می‌بیند، می‌تواند گفتگو کند، سپس یکی را می‌پذیرد و بقیه رد می‌شوند. فریلنسر تا قبل از پذیرش می‌تواند پیشنهاد را پس بگیرد. |
+| بعد از انتخاب فریلنسر؟ | پروژه «در حال انجام» می‌شود؛ معمولاً پرداخت امن/امانی (Escrow)، گفتگو و تبادل فایل، تحویل کار، تأیید کارفرما، آزادسازی پول، ثبت نظر/امتیاز دوطرفه. |
+| قابلیت‌های همکاری | پیام‌رسانی داخلی، پرداخت امن، تحویل مرحله‌ای (Milestone)، ثبت اختلاف (Dispute)، اعلان‌ها، امتیاز و نظرات، گزارش ساعات کار (برای پروژهٔ ساعتی). |
+| ثبت‌نام و پروفایل | ثبت‌نام با ایمیل/موبایل (گاهی تأیید با کد)، سپس تکمیل پروفایل. |
+| اطلاعات پروفایل فریلنسر | عنوان حرفه‌ای، معرفی کوتاه، مهارت‌ها، سوابق کاری، تحصیلات، گواهینامه‌ها، موقعیت مکانی، نرخ ساعتی، زبان‌ها. |
+| پورتفولیو | عنوان نمونه‌کار، توضیح، تصویر/فایل، لینک پروژه، تاریخ انجام، مهارت‌های به‌کاررفته. |
 
-- **FR-07:** The system shall allow clients to create projects by providing a title, description, required skills, budget, and deadline.
-- **FR-08:** The system shall display published projects to freelancers.
-- **FR-09:** The system shall allow clients to edit their projects or remove them from the list of active projects.
-- **FR-10:** The system shall allow freelancers to search for projects by title or required skills.
-- **FR-11:** The system shall allow freelancers to filter projects by criteria such as category, budget, and deadline.
+### ۱.۳ نکتهٔ طراحی از مقایسه
 
-### 3.3 Proposal Management
+- Upwork و Freelancer هر دو **قیمت ثابت و ساعتی** دارند؛ پونیشا/کارلنسر بیشتر روی قیمت ثابت (پروژه‌ای) تمرکز دارند. تمرین ما هر دو را می‌خواهد ← ستون `pricing_type`.
+- در همهٔ آن‌ها هر فریلنسر روی هر پروژه **یک پیشنهاد** دارد ← قید یکتایی `(project_id, freelancer_id)`.
 
-- **FR-12:** The system shall allow freelancers to submit proposals for active projects. Each proposal shall include a description, proposed price, and estimated completion time.
-- **FR-13:** The system shall allow clients to view and review proposals submitted for their projects.
-- **FR-14:** The system shall allow clients to view freelancers' profiles and portfolios to evaluate and compare proposals.
-- **FR-15:** The system shall allow clients to select one of the freelancers who submitted a proposal.
+---
 
-### 3.4 Communication and Collaboration
+## ۲. نیازمندی‌های عملکردی (Functional)
 
-- **FR-16:** The system shall provide a messaging feature that allows clients and freelancers to communicate about project details.
-- **FR-17:** The system shall display project statuses, including active, in progress, and completed.
-- **FR-18:** The system shall allow clients to submit a rating and review of a freelancer after project completion.
+| شناسه | نیازمندی |
+|---|---|
+| FR-01 | سیستم باید امکان ثبت‌نام با نام، نام خانوادگی، ایمیل (یکتا)، رمز عبور و موبایل (اختیاری) را بدهد. |
+| FR-02 | سیستم باید ورود با ایمیل و رمز عبور را ممکن کند و فقط به حساب‌های «فعال» اجازهٔ ورود بدهد. |
+| FR-03 | کاربر باید بتواند اطلاعات حساب خود (نام، موبایل، رمز) را ویرایش کند؛ زمان آخرین ویرایش ثبت شود. |
+| FR-04 | کاربر عادی باید بتواند یک پروفایل شامل عنوان حرفه‌ای، معرفی، موقعیت مکانی بسازد و ویرایش کند. |
+| FR-05 | کاربر باید بتواند مهارت‌ها را از فهرست مهارت‌های پلتفرم به پروفایل خود اضافه/حذف کند. |
+| FR-06 | کاربر باید بتواند نمونه‌کار (عنوان، توضیح، لینک، تاریخ) و گواهینامه (عنوان، صادرکننده، تاریخ صدور/انقضا) به پروفایل اضافه کند. |
+| FR-07 | کارفرما باید بتواند پروژه‌ای با عنوان، توضیحات، نوع قیمت‌گذاری (ثابت/ساعتی)، بودجه یا نرخ ساعتی و مهلت اختیاری ثبت کند. |
+| FR-08 | کارفرما باید بتواند برای پروژه یک یا چند دسته‌بندی و یک یا چند مهارت لازم تعیین کند. |
+| FR-09 | کارفرما باید بتواند پروژهٔ خود را از «پیش‌نویس» به «باز» ببرد، ویرایش کند یا لغو کند. |
+| FR-10 | کاربران باید بتوانند پروژه‌های باز را بر اساس دسته‌بندی، مهارت، نوع قیمت و بودجه جست‌وجو و فیلتر کنند. |
+| FR-11 | فریلنسر باید بتواند برای پروژهٔ باز (که مال خودش نیست) یک پیشنهاد شامل مبلغ/نرخ، متن، زمان تخمینی ارسال کند. |
+| FR-12 | سیستم باید از ارسال بیش از یک پیشنهاد توسط یک فریلنسر برای یک پروژه جلوگیری کند. |
+| FR-13 | فریلنسر باید بتواند پیشنهاد «در انتظار» خود را ویرایش یا پس بگیرد (Withdrawn). |
+| FR-14 | کارفرما باید بتواند پیشنهادهای پروژهٔ خود را به‌همراه نام و پروفایل فریلنسر ببیند. |
+| FR-15 | کارفرما باید بتواند حداکثر یک پیشنهاد را برای هر پروژه بپذیرد؛ با پذیرش، وضعیت پروژه به «در حال انجام» برود و سایر پیشنهادهای در انتظار رد شوند. |
+| FR-16 | کارفرما باید بتواند یک پیشنهاد در انتظار را رد کند. |
+| FR-17 | کارفرما باید بتواند پروژهٔ در حال انجام را «تکمیل‌شده» یا «لغو‌شده» اعلام کند. |
+| FR-18 | کاربر باید بتواند پروژه‌هایی که ثبت کرده و پیشنهادهایی که فرستاده را همراه وضعیت فعلی ببیند. |
+| FR-19 | مدیر باید بتواند دسته‌بندی‌ها و مهارت‌های پلتفرم را تعریف، ویرایش و فهرست کند. |
+| FR-20 | مدیر باید بتواند حساب کاربر را غیرفعال یا مسدود کند. |
+| FR-21 | مدیر باید بتواند به حساب دیگری دسترسی مدیریتی بدهد و زمان اعطا ثبت شود. |
+| FR-22 | حساب مدیر نباید بتواند پروژه ثبت کند یا پیشنهاد بدهد. |
 
-## 4. Non-Functional Requirements
+---
 
-- **NFR-01 – Security:** User passwords shall be stored using a secure password-hashing algorithm and shall never be stored as plain text.
-- **NFR-02 – Access Control:** The system shall restrict access to features and data according to user roles and ownership. For example, a client shall only be allowed to edit projects created by their own account.
-- **NFR-03 – Performance:** Under normal operating conditions, the system shall respond to common requests, such as viewing project lists and user profiles, within 3 seconds.
-- **NFR-04 – Compatibility:** The user interface shall work correctly on commonly used web browsers and different screen sizes, including desktop and mobile devices.
-- **NFR-05 – Usability:** The interface shall be simple and understandable, allowing users to perform main activities without specialized training.
-- **NFR-06 – Privacy:** Users' personal information shall be protected against unauthorized access. Only information designated as public shall be visible to other users.
+## ۳. نیازمندی‌های غیرعملکردی (Non-Functional)
 
-## 5. Minimum Viable Product (MVP)
+| شناسه | نیازمندی |
+|---|---|
+| NFR-01 | رمز عبور باید با الگوریتم امن (bcrypt/argon2) هش شود و هرگز به‌صورت متن ساده ذخیره نشود. |
+| NFR-02 | یکپارچگی داده باید در سطح پایگاه داده تضمین شود (کلید خارجی، یکتایی، CHECK، تریگر)، نه فقط در برنامه. |
+| NFR-03 | حذف کاربر/پروژه نباید به‌صورت آبشاری سوابق را از بین ببرد؛ از غیرفعال‌سازی/وضعیت استفاده شود. |
+| NFR-04 | فهرست پروژه‌ها (۱۰۰۰۰ رکورد) باید در کمتر از ۲ ثانیه با فیلتر لود شود؛ ایندکس مناسب روی `status`، دسته و مهارت وجود داشته باشد. |
+| NFR-05 | رابط کاربری فارسی/RTL و واکنش‌گرا (موبایل و دسکتاپ) باشد. |
+| NFR-06 | تمام داده‌ها با UTF-8 ذخیره شوند و زمان‌ها با منطقهٔ زمانی (TIMESTAMPTZ) نگهداری شوند. |
+| NFR-07 | ساختار دیتابیس باید قابل توسعه باشد (افزودن وضعیت/جدول جدید بدون بازطراحی کل مدل). |
+| NFR-08 | کد و اسکریپت‌ها با Git نسخه‌بندی شوند؛ اسکریپت ساخت دیتابیس قابل اجرای مجدد باشد. |
 
-The initial version of the system shall include:
+---
 
-1. User registration, login, and logout.
-2. User role selection.
-3. User profile creation and editing.
-4. Freelancer skills and portfolio management.
-5. Project creation, editing, and deactivation.
-6. Project browsing, searching, and filtering.
-7. Proposal submission.
-8. Proposal review by clients.
-9. Viewing freelancer profiles and portfolios.
-10. Freelancer selection.
-11. Messaging between clients and freelancers.
-12. Project status tracking.
+## ۴. قابلیت‌های نسخهٔ اولیه (MVP) و نسخه‌های بعد
 
-## 6. Future Enhancements
+**MVP:** ثبت‌نام/ورود، پروفایل (مهارت، نمونه‌کار، گواهینامه)، ثبت پروژه با دسته و مهارت، جست‌وجو/فیلتر پروژه‌ها، ارسال/پس‌گرفتن پیشنهاد، پذیرش/رد، تغییر وضعیت پروژه، پنل ساده برای مدیر.
 
-The following features are proposed for future versions:
+**نسخه‌های بعد:** پیام‌رسانی داخلی، پرداخت امن (Escrow) و کارمزد، تحویل مرحله‌ای (Milestone)، امتیاز و نظرات، اعلان (ایمیل/پیامک)، پیوست فایل، پیشنهاد پروژهٔ مرتبط به فریلنسر، گزارش تخلف و حل اختلاف، ثبت ساعات کار برای پروژه‌های ساعتی، چندارزی.
 
-1. Online payment and digital wallet.
-2. Secure and milestone-based payments.
-3. Dispute resolution system.
-4. Notifications for new proposals, messages, and project status changes.
-5. Two-way rating and review system.
-6. Advanced user identity verification.
-7. Advanced project management with milestones and separate deliverables.
-8. Administrative reports and statistics.
+---
 
-## 7. Open Questions for the Client
+## ۵. ابهام‌ها و سؤال‌ها از کارفرما (استاد)
 
-- **Q-01:** Should a user be allowed to act as both a client and a freelancer using one account, or should each account have only one role?
-- **Q-02:** Should payments be made directly between clients and freelancers, or should the platform receive and hold payments until the client approves the completed work?
-- **Q-03:** After a freelancer submits completed work, should the client be allowed to approve it or request revisions? If so, should there be a limit on revision requests?
-- **Q-04:** Is phone number or identity verification required for registration, or is email and password registration sufficient?
-
-## 8. Assumptions and Scope
-
-- The system will be developed as a web application.
-- Clients and freelancers are the main user roles.
-- Administrators are responsible for platform management and monitoring.
-- Online payments, dispute resolution, and advanced identity verification are not included in the initial version unless otherwise requested by the client.
-- The final details of payment, delivery, and revision processes will be determined after receiving the client's feedback.
+| # | سؤال | پیشنهاد پیش‌فرض ما |
+|---|---|---|
+| Q1 | واحد پول سیستم چیست و آیا چندارزی لازم است؟ | یک واحد (تومان)؛ ستون ارز در نسخهٔ بعد. |
+| Q2 | پس از پذیرش یک پیشنهاد، پیشنهادهای در انتظار دیگر خودکار «رد» شوند یا در انتظار بمانند؟ | خودکار رد شوند. |
+| Q3 | آیا پروژه بعد از ثبت نیاز به تأیید مدیر دارد (وضعیت Pending Review)؟ | خیر؛ کارفرما مستقیم از Draft به Open می‌برد. |
+| Q4 | آیا فریلنسر می‌تواند پیشنهادش را قبل از پذیرش ویرایش کند؟ | بله، فقط در وضعیت Pending. |
+| Q5 | آیا حذف حساب کاربری لازم است یا غیرفعال‌سازی کافی است؟ | فقط غیرفعال/مسدودسازی (حفظ سوابق). |
+| Q6 | آیا مدیر می‌تواند پروفایل/پروژه داشته باشد؟ | خیر (طبق صورت تمرین). |

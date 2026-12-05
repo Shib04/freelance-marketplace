@@ -1,0 +1,47 @@
+{# One labelled form field with its error/hint text and an optional show/hide button #}
+{% macro field(id, label, type="text", value="", error=None, autocomplete=None, ltr=False, hint=None, toggle=False, required=True, inputmode=None, maxlength=None) %}
+<div class="field{% if error %} has-error{% endif %}">
+  <label for="{{ id }}">{{ label }}{% if not required %} <span class="optional">(اختیاری)</span>{% endif %}</label>
+  <div class="input-wrap{% if toggle %} has-toggle{% endif %}">
+    <input id="{{ id }}" name="{{ id }}" type="{{ type }}" value="{{ value }}" {% if required %}required{% endif %}
+           {% if autocomplete %}autocomplete="{{ autocomplete }}"{% endif %}
+           {% if inputmode %}inputmode="{{ inputmode }}"{% endif %}
+           {% if maxlength %}maxlength="{{ maxlength }}"{% endif %}
+           {% if ltr %}dir="ltr"{% endif %}
+           {% if error %}aria-invalid="true" aria-describedby="{{ id }}-msg"{% elif hint %}aria-describedby="{{ id }}-msg"{% endif %}>
+    {% if toggle %}<button type="button" class="toggle" data-toggle-password="{{ id }}" aria-pressed="false" hidden>نمایش</button>{% endif %}
+  </div>
+  {% if error %}<p class="msg error" id="{{ id }}-msg">{{ error }}</p>
+  {% elif hint %}<p class="msg hint" id="{{ id }}-msg">{{ hint }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro textarea(id, label, value="", error=None, rows=5, hint=None, required=True, maxlength=None) %}
+<div class="field{% if error %} has-error{% endif %}">
+  <label for="{{ id }}">{{ label }}{% if not required %} <span class="optional">(اختیاری)</span>{% endif %}</label>
+  <textarea id="{{ id }}" name="{{ id }}" rows="{{ rows }}" {% if required %}required{% endif %}
+            {% if maxlength %}maxlength="{{ maxlength }}"{% endif %}
+            {% if error %}aria-invalid="true" aria-describedby="{{ id }}-msg"{% elif hint %}aria-describedby="{{ id }}-msg"{% endif %}>{{ value }}</textarea>
+  {% if error %}<p class="msg error" id="{{ id }}-msg">{{ error }}</p>
+  {% elif hint %}<p class="msg hint" id="{{ id }}-msg">{{ hint }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{# A group of checkboxes (categories / skills) #}
+{% macro checks(name, label, items, selected, error=None, key="title") %}
+<fieldset class="field checks{% if error %} has-error{% endif %}">
+  <legend>{{ label }}</legend>
+  <div class="check-grid">
+    {% for it in items %}
+    <label class="check"><input type="checkbox" name="{{ name }}" value="{{ it.id }}" {% if it.id in selected %}checked{% endif %}> <span>{{ it[key] }}</span></label>
+    {% endfor %}
+  </div>
+  {% if error %}<p class="msg error">{{ error }}</p>{% endif %}
+</fieldset>
+{% endmacro %}
+
+{# small chips #}
+{% macro chips(items) %}{% for i in items %}<span class="chip">{{ i }}</span>{% endfor %}{% endmacro %}
+
+{# amount with unit, depending on pricing type #}
+{% macro price(amount, pricing_type) %}<strong>{{ amount|money }}</strong> تومان{% if pricing_type == "hourly" %} در ساعت{% endif %}{% endmacro %}

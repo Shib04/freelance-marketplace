@@ -3,7 +3,7 @@
 {% block title %}تعیین رمز جدید{% endblock %}
 {% block content %}
 <h1>تعیین رمز عبور جدید</h1>
-<form method="post" novalidate>
+<form method="post" data-busy="در حال ذخیره…" novalidate>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   {{ field("password", "رمز عبور جدید", type="password", error=errors.password, autocomplete="new-password", ltr=True, toggle=True,
            hint="حداقل ۸ کاراکتر، شامل حرف و عدد") }}

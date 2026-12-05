@@ -1,0 +1,45 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import price %}
+{% block title %}پروژه‌های من{% endblock %}
+{% block content %}
+<div class="page-head"><h1>پروژه‌های من</h1><a class="btn inline" href="{{ url_for('main.project_new') }}">+ ثبت پروژهٔ جدید</a></div>
+{% if projects %}
+<div class="list">
+  {% for p in projects %}
+  <article class="row-card">
+    <div class="row-main">
+      <h2><a href="{{ url_for('main.project_detail', project_id=p.id) }}">{{ p.title }}</a></h2>
+      <div class="meta">
+        <span class="badge badge-{{ p.status }}">{{ p.status|status_label }}</span>
+        <span class="pill">{{ p.pricing_type|pricing_label }}</span>
+        <span>{{ price(p.budget, p.pricing_type) }}</span>
+        <span class="muted">ثبت: {{ p.created_at|fa_date }}</span>
+      </div>
+      <p class="muted">{{ p.proposal_count|fa_num }} پیشنهاد دریافت‌شده{% if p.pending_count %} — {{ p.pending_count|fa_num }} مورد در انتظار بررسی{% endif %}</p>
+    </div>
+    <div class="btn-row">
+      {% if p.status in ('in_progress','submitted','revision_requested','completed') %}<a class="btn inline small" href="{{ url_for('main.workspace', project_id=p.id) }}">فضای کاری</a>{% endif %}
+      <a class="btn inline small btn-outline" href="{{ url_for('main.project_detail', project_id=p.id) }}">جزئیات</a>
+      <a class="btn inline small btn-outline" href="{{ url_for('main.proposals_review', project_id=p.id) }}">پیشنهادها</a>
+      {% if p.status in ('draft','open') %}<a class="btn inline small btn-outline" href="{{ url_for('main.project_edit', project_id=p.id) }}">ویرایش</a>{% endif %}
+      {% if p.status == 'draft' %}
+      <form method="post" action="{{ url_for('main.project_publish', project_id=p.id) }}" class="inline-form" data-busy="…">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn inline small" type="submit">انتشار</button>
+      </form>
+      {% endif %}
+      {% if p.status in ('draft','open','in_progress','submitted','revision_requested') %}
+      <form method="post" action="{{ url_for('main.project_cancel', project_id=p.id) }}" class="inline-form" data-confirm="پروژه لغو شود؟ این کار قابل بازگشت نیست." data-busy="…">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn inline small btn-danger" type="submit">لغو</button>
+      </form>
+      {% endif %}
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty"><p class="empty-title">هنوز پروژه‌ای ثبت نکرده‌اید</p><p>اولین پروژهٔ خود را ثبت کنید تا فریلنسرها پیشنهاد بدهند.</p>
+  <a class="btn inline" href="{{ url_for('main.project_new') }}">ثبت پروژه</a></div>
+{% endif %}
+{% endblock %}

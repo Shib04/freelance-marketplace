@@ -1,0 +1,15 @@
+{% from "_macros.html" import chips, price %}
+<article class="project-card">
+  <div class="card-head">
+    <h2><a href="{{ url_for('main.project_detail', project_id=p.id) }}">{{ p.title }}</a></h2>
+    <span class="badge badge-{{ p.status }}">{{ p.status|status_label }}</span>
+  </div>
+  <p class="excerpt">{{ p.description|truncate(180) }}</p>
+  <div class="chip-row"><span class="chip-label">دسته‌بندی:</span> {{ chips(p.categories) }}</div>
+  <div class="chip-row"><span class="chip-label">مهارت‌ها:</span> {{ chips(p.skills) }}</div>
+  <div class="meta">
+    <span class="pill">{{ p.pricing_type|pricing_label }}</span>
+    <span>{{ price(p.budget, p.pricing_type) }}</span>
+    <span class="muted">ثبت: {{ p.created_at|fa_date }}</span>
+  </div>
+</article>

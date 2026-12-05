@@ -1,0 +1,62 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import chips, price %}
+{% block title %}{{ project.title }}{% endblock %}
+{% block content %}
+<nav class="crumbs" aria-label="مسیر"><a href="{{ url_for('main.project_list') }}">پروژه‌ها</a> ‹ {{ project.title }}</nav>
+<div class="detail">
+  <section class="panel main-col">
+    <div class="card-head"><h1>{{ project.title }}</h1><span class="badge badge-{{ project.status }}">{{ project.status|status_label }}</span></div>
+    <h2 class="h3">توضیحات پروژه</h2>
+    <p class="prewrap">{{ project.description }}</p>
+    <h2 class="h3">دسته‌بندی‌ها</h2>
+    <div class="chip-row">{% if project.categories %}{{ chips(project.categories) }}{% else %}<span class="muted">ثبت نشده</span>{% endif %}</div>
+    <h2 class="h3">مهارت‌های موردنیاز</h2>
+    <div class="chip-row">{% if project.skills %}{{ chips(project.skills) }}{% else %}<span class="muted">ثبت نشده</span>{% endif %}</div>
+  </section>
+  <aside class="panel side-col">
+    <dl class="info">
+      <dt>نوع قیمت‌گذاری</dt><dd>{{ project.pricing_type|pricing_label }}</dd>
+      <dt>{% if project.pricing_type == 'hourly' %}نرخ ساعتی{% else %}بودجه{% endif %}</dt><dd>{{ price(project.budget, project.pricing_type) }}</dd>
+      <dt>مهلت تحویل</dt><dd>{{ project.deadline|fa_date if project.deadline else 'تعیین نشده' }}</dd>
+      <dt>تاریخ انتشار</dt><dd>{{ project.created_at|fa_date }}</dd>
+      <dt>وضعیت</dt><dd>{{ project.status|status_label }}</dd>
+      <dt>کارفرما</dt><dd>{{ project.first_name }} {{ project.last_name }}{% if project.employer_headline %}<br><span class="muted">{{ project.employer_headline }}</span>{% endif %}<br><span class="muted">عضو از {{ project.employer_since|fa_date }}</span></dd>
+    </dl>
+
+    {% if is_owner %}
+      <p class="note">این پروژهٔ شماست. {{ project.proposal_count|fa_num }} پیشنهاد دریافت کرده است.</p>
+      <div class="btn-row">
+        {% if has_workspace %}<a class="btn inline" href="{{ url_for('main.workspace', project_id=project.id) }}">ورود به فضای کاری</a>{% endif %}
+        <a class="btn inline btn-outline" href="{{ url_for('main.proposals_review', project_id=project.id) }}">مشاهدهٔ پیشنهادها</a>
+        {% if project.status in ('draft','open') %}<a class="btn inline btn-outline" href="{{ url_for('main.project_edit', project_id=project.id) }}">ویرایش</a>{% endif %}
+      </div>
+      {% if project.status == 'draft' %}
+      <form method="post" action="{{ url_for('main.project_publish', project_id=project.id) }}" data-busy="در حال انتشار…">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn" type="submit">انتشار پروژه</button>
+      </form>
+      {% endif %}
+      {% if project.status in ('draft','open','in_progress','submitted','revision_requested') %}
+      <form method="post" action="{{ url_for('main.project_cancel', project_id=project.id) }}" data-confirm="پروژه لغو شود؟ این کار قابل بازگشت نیست." data-busy="…">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-danger" type="submit">لغو پروژه</button>
+      </form>
+      {% endif %}
+    {% elif has_workspace %}
+      <p class="note">شما فریلنسر منتخب این پروژه هستید.</p>
+      <a class="btn" href="{{ url_for('main.workspace', project_id=project.id) }}">ورود به فضای کاری</a>
+    {% elif can_propose %}
+      <a class="btn" href="{{ url_for('main.proposal_new', project_id=project.id) }}">ارسال پیشنهاد</a>
+    {% elif my_proposal %}
+      <p class="note">شما برای این پروژه پیشنهاد داده‌اید: <strong>{{ my_proposal.status|proposal_label }}</strong>. <a href="{{ url_for('main.my_proposals') }}">پیشنهادهای من</a></p>
+    {% elif not g.user %}
+      <p class="note">برای ارسال پیشنهاد باید وارد شوید.</p>
+      <a class="btn" href="{{ url_for('auth.login', next=request.path) }}">ورود</a>
+    {% elif g.user.is_admin %}
+      <p class="note">حساب مدیر نمی‌تواند پیشنهاد ارسال کند.</p>
+    {% elif project.status != 'open' %}
+      <p class="note">این پروژه دیگر پیشنهاد نمی‌پذیرد.</p>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

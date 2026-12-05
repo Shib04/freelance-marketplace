@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>{% block title %}{% endblock %} | Marketplace Freelance</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="app">
+  <a class="skip-link" href="#content">پرش به محتوا</a>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="logo" href="{{ url_for('main.project_list') }}">Marketplace Freelance</a>
+      <nav aria-label="منوی اصلی" class="nav">
+        {% set ep = request.endpoint or '' %}
+        <a href="{{ url_for('main.project_list') }}" {% if ep in ('main.project_list','main.project_detail') %}aria-current="page"{% endif %}>پروژه‌ها</a>
+        {% if g.user %}
+          {% if not g.user.is_admin %}
+            <a href="{{ url_for('main.my_projects') }}" {% if ep == 'main.my_projects' %}aria-current="page"{% endif %}>پروژه‌های من</a>
+            <a href="{{ url_for('main.my_proposals') }}" {% if ep == 'main.my_proposals' %}aria-current="page"{% endif %}>پیشنهادهای من</a>
+            <a href="{{ url_for('main.my_workspaces') }}" {% if ep in ('main.my_workspaces','main.workspace') %}aria-current="page"{% endif %}>فضاهای کاری{% if unread_count %} <span class="count-badge" aria-label="{{ unread_count }} پیام خوانده‌نشده">{{ unread_count|fa_num }}</span>{% endif %}</a>
+            <a href="{{ url_for('main.profile') }}" {% if ep == 'main.profile' %}aria-current="page"{% endif %}>پروفایل</a>
+          {% endif %}
+        {% else %}
+          <a href="{{ url_for('auth.login') }}">ورود</a>
+          <a href="{{ url_for('auth.signup') }}">ثبت‌نام</a>
+        {% endif %}
+      </nav>
+      {% if g.user %}
+      <div class="userbox">
+        <span class="who">{{ g.user.first_name }} {{ g.user.last_name }}{% if g.user.is_admin %} <span class="badge badge-admin">مدیر</span>{% endif %}</span>
+        {% if not g.user.is_admin %}<a class="btn inline small" href="{{ url_for('main.project_new') }}">+ ثبت پروژه</a>{% endif %}
+        <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn inline small btn-secondary">خروج</button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+  </header>
+  <main id="content" class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category }}" role="alert">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</body>
+</html>
