@@ -1,0 +1,133 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import price %}
+{% block title %}فضای کاری: {{ ctx.title }}{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{{ url_for('main.my_workspaces') }}">فضاهای کاری</a> ‹ {{ ctx.title }}</nav>
+<div class="page-head">
+  <h1>{{ ctx.title }}</h1>
+  <span class="badge badge-{{ ctx.status }} big-badge">{{ ctx.status|status_label }}</span>
+</div>
+
+{# what happens next - tells each role what to do #}
+<p class="note hint-line" id="next-step">
+  {% if ctx.status == 'in_progress' %}{{ 'کار در حال انجام است؛ نتیجه را از بخش «تحویل کار» تحویل دهید.' if role == 'freelancer' else 'منتظر تحویل فریلنسر هستید.' }}
+  {% elif ctx.status == 'submitted' %}{{ 'کار تحویل داده شد؛ منتظر بررسی کارفرما باشید.' if role == 'freelancer' else 'یک تحویل منتظر بررسی شماست: تأیید کنید یا درخواست اصلاح بدهید.' }}
+  {% elif ctx.status == 'revision_requested' %}{{ 'کارفرما درخواست اصلاح داده است؛ نسخهٔ اصلاح‌شده را تحویل دهید.' if role == 'freelancer' else 'درخواست اصلاح ثبت شد؛ منتظر نسخهٔ جدید فریلنسر هستید.' }}
+  {% elif ctx.status == 'completed' %}پروژه تکمیل شد. {{ 'نظر و امتیاز خود را ثبت کنید.' if can_review else 'ممنون از همکاری شما.' }}
+  {% elif ctx.status == 'cancelled' %}این پروژه لغو شده است.{% endif %}
+</p>
+
+<div class="detail">
+  <div class="main-col">
+
+    <section class="panel" id="messages" aria-labelledby="h-msg">
+      <h2 id="h-msg">گفتگو با {{ other_name }}</h2>
+      <div id="message-list" class="chat" role="log" aria-live="polite"
+           {% if can_message %}data-poll-url="{{ url_for('main.workspace_messages', project_id=ctx.id) }}" data-last-id="{{ last_message_id }}"{% endif %}>
+        {% for m in messages %}
+        {% set mine = m.sender_id == g.user.id %}
+        <div class="bubble {{ 'mine' if mine else 'theirs' }}{% if not mine and not m.read_at %} unread{% endif %}" data-id="{{ m.id }}">
+          <div class="bubble-head"><strong>{{ m.first_name }} {{ m.last_name }}</strong> <span class="muted">{{ m.created_at|fa_date(True) }}</span>
+            {% if mine %}<span class="ticks" data-read="{{ 1 if m.read_at else 0 }}">{{ '✓✓ خوانده شد' if m.read_at else '✓ ارسال شد' }}</span>{% elif not m.read_at %}<span class="badge badge-p-pending">جدید</span>{% endif %}</div>
+          <div class="prewrap">{{ m.body }}</div>
+        </div>
+        {% endfor %}
+        {% if not messages %}<div class="empty slim" id="no-messages"><p>هنوز پیامی ردوبدل نشده است. اولین پیام را بفرستید.</p></div>{% endif %}
+      </div>
+      {% if can_message %}
+      <form method="post" action="{{ url_for('main.message_send', project_id=ctx.id) }}" class="msg-form" data-busy="در حال ارسال…" data-validate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label for="body">پیام جدید</label>
+          <textarea id="body" name="body" rows="3" required maxlength="2000" placeholder="پیام خود را بنویسید…"></textarea></div>
+        <button class="btn inline" type="submit">ارسال پیام</button>
+      </form>
+      {% else %}<p class="muted">گفتگو برای این پروژه بسته است.</p>{% endif %}
+    </section>
+
+    <section class="panel" id="deliveries" aria-labelledby="h-del">
+      <h2 id="h-del">تاریخچهٔ تحویل‌ها و درخواست‌های اصلاح</h2>
+      {% if submissions %}
+      <ol class="timeline">
+        {% for s in submissions %}
+        <li class="timeline-item">
+          <div class="card-head"><strong>نسخهٔ {{ s.version|fa_num }}</strong>
+            <span class="badge badge-s-{{ s.status }}">{{ s.status|submission_label }}</span></div>
+          <p class="muted small-text">تحویل: {{ s.submitted_at|fa_date(True) }}{% if s.reviewed_at %} — بررسی: {{ s.reviewed_at|fa_date(True) }}{% endif %}</p>
+          <p class="prewrap">{{ s.description }}</p>
+          <p><a href="{{ s.result_url }}" target="_blank" rel="noopener noreferrer nofollow" dir="ltr">{{ s.result_url }}</a></p>
+          {% if s.revision_note %}<div class="revision"><strong>درخواست اصلاح کارفرما:</strong><p class="prewrap">{{ s.revision_note }}</p></div>{% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}<div class="empty slim"><p>هنوز کاری تحویل داده نشده است.</p></div>{% endif %}
+    </section>
+
+    {% if can_submit %}
+    <section class="panel" id="submit" aria-labelledby="h-sub">
+      <h2 id="h-sub">{{ 'تحویل نسخهٔ اصلاح‌شده' if ctx.status == 'revision_requested' else 'تحویل کار' }}</h2>
+      <form method="post" action="{{ url_for('main.work_submit', project_id=ctx.id) }}" data-busy="در حال ثبت تحویل…" data-confirm="نتیجهٔ کار برای کارفرما ارسال شود؟" data-validate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label for="description">توضیحات کار انجام‌شده</label>
+          <textarea id="description" name="description" rows="4" required minlength="10" maxlength="5000"></textarea></div>
+        <div class="field"><label for="result_url">لینک دسترسی به نتیجهٔ کار</label>
+          <input id="result_url" name="result_url" type="url" dir="ltr" required maxlength="500" placeholder="https://…">
+          <p class="msg hint">لینک فایل یا مخزن (Google Drive، GitHub و ...) با http:// یا https://</p></div>
+        <button class="btn inline" type="submit">تحویل کار</button>
+      </form>
+    </section>
+    {% endif %}
+
+    {% if can_decide %}
+    <section class="panel" id="decide" aria-labelledby="h-dec">
+      <h2 id="h-dec">بررسی نتیجهٔ کار</h2>
+      <div class="btn-row">
+        <form method="post" action="{{ url_for('main.work_approve', project_id=ctx.id) }}" class="inline-form" data-busy="در حال تأیید…" data-confirm="تأیید نهایی؟ پروژه تکمیل می‌شود و دیگر قابل ویرایش یا تحویل مجدد نیست.">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn inline" type="submit">تأیید نتیجهٔ کار (Approve)</button>
+        </form>
+      </div>
+      <form method="post" action="{{ url_for('main.work_revision', project_id=ctx.id) }}" data-busy="در حال ثبت…" data-confirm="درخواست اصلاح برای فریلنسر ارسال شود؟" data-validate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label for="note">درخواست اصلاح (Revision Request)</label>
+          <textarea id="note" name="note" rows="3" required minlength="10" maxlength="3000" placeholder="چه چیزی باید اصلاح شود؟"></textarea></div>
+        <button class="btn inline btn-outline" type="submit">ثبت درخواست اصلاح</button>
+      </form>
+    </section>
+    {% endif %}
+
+    {% if ctx.status == 'completed' %}
+    <section class="panel" id="reviews" aria-labelledby="h-rev">
+      <h2 id="h-rev">نظر و امتیاز</h2>
+      {% if can_review %}
+        <p>تجربهٔ همکاری با {{ other_name }} را ثبت کنید.</p>
+        <a class="btn inline" href="{{ url_for('main.review_new', project_id=ctx.id) }}">ثبت نظر و امتیاز</a>
+      {% endif %}
+      {% if my_review %}<p class="note">نظر شما: <span class="stars">{{ my_review.rating|stars }}</span> {{ my_review.comment or '' }}</p>{% endif %}
+      {% if their_review %}<p class="note">نظر {{ other_name }}: <span class="stars">{{ their_review.rating|stars }}</span> {{ their_review.comment or '' }}</p>{% endif %}
+    </section>
+    {% endif %}
+  </div>
+
+  <aside class="panel side-col">
+    <h2 class="h3">اطلاعات پروژه</h2>
+    <dl class="info">
+      <dt>کارفرما</dt><dd><a href="{{ url_for('main.user_profile', user_id=ctx.employer_id) }}">{{ ctx.employer_first }} {{ ctx.employer_last }}</a></dd>
+      <dt>فریلنسر منتخب</dt><dd><a href="{{ url_for('main.user_profile', user_id=ctx.freelancer_id) }}">{{ ctx.freelancer_first }} {{ ctx.freelancer_last }}</a></dd>
+      <dt>نوع قیمت‌گذاری</dt><dd>{{ ctx.pricing_type|pricing_label }}</dd>
+      <dt>{{ 'نرخ توافق‌شده' if ctx.pricing_type == 'hourly' else 'مبلغ توافق‌شده' }}</dt><dd>{{ price(ctx.agreed_amount, ctx.pricing_type) }}</dd>
+      <dt>زمان تخمینی</dt><dd>{{ ctx.estimated_days|fa_num if ctx.estimated_days else '—' }} روز{% if ctx.estimated_hours %} / {{ ctx.estimated_hours|fa_num }} ساعت{% endif %}</dd>
+      <dt>مهلت تحویل</dt><dd>{{ ctx.deadline|fa_date if ctx.deadline else 'تعیین نشده' }}</dd>
+      <dt>وضعیت</dt><dd>{{ ctx.status|status_label }}</dd>
+    </dl>
+    <div class="btn-row">
+      <a class="btn inline small btn-outline" href="{{ url_for('main.project_detail', project_id=ctx.id) }}">صفحهٔ پروژه</a>
+      {% if can_cancel %}
+      <form method="post" action="{{ url_for('main.project_cancel', project_id=ctx.id) }}" class="inline-form" data-confirm="پروژه لغو شود؟ این کار قابل بازگشت نیست." data-busy="…">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn inline small btn-danger" type="submit">لغو پروژه</button>
+      </form>
+      {% endif %}
+    </div>
+  </aside>
+</div>
+{% endblock %}
