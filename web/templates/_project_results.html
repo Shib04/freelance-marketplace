@@ -1,0 +1,13 @@
+{# Results of the project list. Also returned alone for Live Search (fetch ?fragment=1). #}
+{% if projects %}
+  <p class="muted" data-result-count>{{ projects|length|fa_num }} پروژه پیدا شد.</p>
+  <div class="project-grid">
+    {% for p in projects %}{% include "_project_card.html" %}{% endfor %}
+  </div>
+{% else %}
+  <div class="empty">
+    <p class="empty-title">پروژه‌ای پیدا نشد</p>
+    <p>{% if q or category_id or skill_id or pricing %}با این جست‌وجو یا فیلترها پروژهٔ بازی وجود ندارد. عبارت دیگری را امتحان کنید یا فیلترها را پاک کنید.{% else %}فعلاً پروژهٔ بازی ثبت نشده است.{% endif %}</p>
+    {% if g.user and not g.user.is_admin %}<a class="btn inline" href="{{ url_for('main.project_new') }}">ثبت پروژهٔ جدید</a>{% endif %}
+  </div>
+{% endif %}
