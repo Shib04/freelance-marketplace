@@ -1,0 +1,26 @@
+{% extends "app_base.html" %}
+{% block title %}فضاهای کاری{% endblock %}
+{% block content %}
+<h1>فضاهای کاری من</h1>
+{% if items %}
+<div class="list">
+  {% for w in items %}
+  {% set mine_employer = w.employer_id == g.user.id %}
+  <article class="row-card">
+    <div class="row-main">
+      <h2><a href="{{ url_for('main.workspace', project_id=w.id) }}">{{ w.title }}</a></h2>
+      <div class="meta">
+        <span class="badge badge-{{ w.status }}">{{ w.status|status_label }}</span>
+        <span class="muted">{{ 'فریلنسر' if mine_employer else 'کارفرما' }}: {{ (w.freelancer_first ~ ' ' ~ w.freelancer_last) if mine_employer else (w.employer_first ~ ' ' ~ w.employer_last) }}</span>
+        {% if w.unread %}<span class="count-badge">{{ w.unread|fa_num }} پیام جدید</span>{% endif %}
+      </div>
+    </div>
+    <a class="btn inline small" href="{{ url_for('main.workspace', project_id=w.id) }}">ورود به فضای کاری</a>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty"><p class="empty-title">هنوز فضای کاری ندارید</p>
+  <p>بعد از پذیرش یک پیشنهاد، برای کارفرما و فریلنسر منتخب یک فضای کاری ساخته می‌شود.</p></div>
+{% endif %}
+{% endblock %}
