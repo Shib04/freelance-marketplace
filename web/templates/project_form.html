@@ -1,0 +1,49 @@
+{% extends "app_base.html" %}
+{% from "_macros.html" import field, textarea, checks %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block content %}
+<h1>{{ page_title }}</h1>
+<form method="post" class="panel form-wide" data-busy="در حال ذخیره…" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {{ field("title", "عنوان پروژه", value=values.title, error=errors.title, maxlength=200) }}
+  {{ textarea("description", "توضیحات کامل", value=values.description, error=errors.description, rows=7, hint="مراحل کار، خروجی‌های موردانتظار و جزئیات فنی را بنویسید (حداقل ۲۰ کاراکتر).") }}
+
+  <div class="field {% if errors.pricing_type %}has-error{% endif %}">
+    <label for="pricing_type">نوع قیمت‌گذاری</label>
+    <select id="pricing_type" name="pricing_type" data-pricing-select {% if project and project.proposal_count %}title="بعد از دریافت پیشنهاد قابل تغییر نیست"{% endif %}>
+      <option value="fixed" {% if values.pricing_type == 'fixed' %}selected{% endif %}>قیمت ثابت (Fixed Price)</option>
+      <option value="hourly" {% if values.pricing_type == 'hourly' %}selected{% endif %}>ساعتی (Hourly)</option>
+    </select>
+    {% if project and project.proposal_count %}<p class="msg hint">این پروژه پیشنهاد دریافت کرده؛ نوع قیمت‌گذاری قابل تغییر نیست.</p>{% endif %}
+    {% if errors.pricing_type %}<p class="msg error">{{ errors.pricing_type }}</p>{% endif %}
+  </div>
+
+  <div class="field {% if errors.budget %}has-error{% endif %}">
+    <label for="budget" data-budget-label>{{ 'نرخ ساعتی (تومان در ساعت)' if values.pricing_type == 'hourly' else 'بودجهٔ کل پروژه (تومان)' }}</label>
+    <input id="budget" name="budget" type="text" inputmode="numeric" dir="ltr" required value="{{ values.budget }}"
+           pattern="[0-9۰-۹٠-٩,٬ ]+" {% if errors.budget %}aria-invalid="true" aria-describedby="budget-msg"{% endif %}>
+    {% if errors.budget %}<p class="msg error" id="budget-msg">{{ errors.budget }}</p>
+    {% else %}<p class="msg hint" data-budget-hint>{{ 'مبلغی که برای هر ساعت کار می‌پردازید.' if values.pricing_type == 'hourly' else 'مبلغ کل انجام پروژه؛ باید بیشتر از صفر باشد.' }}</p>{% endif %}
+  </div>
+
+  <div class="field {% if errors.deadline %}has-error{% endif %}">
+    <label for="deadline">مهلت تحویل <span class="optional">(اختیاری)</span></label>
+    <input id="deadline" name="deadline" type="date" dir="ltr" value="{{ values.deadline }}">
+    {% if errors.deadline %}<p class="msg error">{{ errors.deadline }}</p>{% endif %}
+  </div>
+
+  {{ checks("categories", "دسته‌بندی‌ها (یک یا چند مورد)", categories, values.category_ids, errors.categories, "title") }}
+  {{ checks("skills", "مهارت‌های موردنیاز (یک یا چند مورد)", skills, values.skill_ids, errors.skills, "name") }}
+  <p class="msg hint">برای ذخیرهٔ پیش‌نویس انتخاب دسته‌بندی و مهارت لازم نیست؛ برای انتشار حداقل یکی از هرکدام لازم است.</p>
+
+  <div class="btn-row">
+    {% if not project or project.status == 'draft' %}
+      <button class="btn inline btn-outline" type="submit" name="action" value="draft">ذخیره به‌عنوان پیش‌نویس</button>
+      <button class="btn inline" type="submit" name="action" value="publish">انتشار پروژه</button>
+    {% else %}
+      <button class="btn inline" type="submit" name="action" value="save">ذخیرهٔ تغییرات</button>
+    {% endif %}
+    <a class="btn inline btn-outline" href="{{ url_for('main.project_detail', project_id=project.id) if project else url_for('main.my_projects') }}">انصراف</a>
+  </div>
+</form>
+{% endblock %}
